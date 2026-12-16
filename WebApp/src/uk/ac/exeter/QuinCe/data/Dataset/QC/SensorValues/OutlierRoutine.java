@@ -1,9 +1,12 @@
 package uk.ac.exeter.QuinCe.data.Dataset.QC.SensorValues;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
 import org.apache.commons.lang3.Range;
+import org.apache.commons.math3.stat.descriptive.moment.StandardDeviation;
+import org.apache.commons.math3.stat.descriptive.rank.Median;
 
 import uk.ac.exeter.QuinCe.data.Dataset.SensorValue;
 import uk.ac.exeter.QuinCe.data.Dataset.QC.Flag;
@@ -12,7 +15,9 @@ import uk.ac.exeter.QuinCe.data.Dataset.QC.RoutineException;
 import uk.ac.exeter.QuinCe.data.Dataset.QC.RoutineFlag;
 import uk.ac.exeter.QuinCe.data.Instrument.SensorDefinition.SensorType;
 
-public class OutlierRoutine extends AutoQCRoutine {
+public class OutlierRoutine extends RecursiveAutoQCRoutine {
+
+  private static final int WINDOW_SIZE = 1000;
 
   public OutlierRoutine(FlagScheme flagScheme) {
     super(flagScheme);
@@ -24,42 +29,56 @@ public class OutlierRoutine extends AutoQCRoutine {
   }
 
   @Override
-  protected void qcAction(List<SensorValue> values) throws RoutineException {
+  protected void recursiveQcAction(List<SensorValue> values)
+    throws RoutineException {
 
     double stdevLimit = limits.get(flagScheme.getBadFlag()).getMaximum();
+    StandardDeviation stdevCalculator = new StandardDeviation();
+    Median medianCalculator = new Median();
 
-    int valueCount = 0;
-    double mean = 0.0;
-    double stdev = 0.0;
+    double[] valuesArray = (double[]) values.stream()
+      .mapToDouble(v -> v.getDoubleValue().doubleValue()).toArray();
 
-    for (SensorValue sensorValue : values) {
-      Double value = sensorValue.getDoubleValue();
-      if (!value.isNaN()) {
-        valueCount++;
+    /*
+     * We set all flags to Bad by default. If a value is ever found to be within
+     * the stdev limit, we set it Good. Then at the end we flag all the
+     * remaining Bad flags because they were never found within any window's
+     * limit.
+     */
+    Flag[] flags = new Flag[valuesArray.length];
+    Arrays.fill(flags, flagScheme.getBadFlag());
 
-        if (valueCount == 1) {
-          mean = value;
-        } else {
-          double d = value - mean;
-          stdev += (valueCount - 1) * d * d / valueCount;
-          mean += d / valueCount;
+    int windowStart = 0;
+    boolean finished = false;
+
+    while (!finished) {
+      int windowLength = WINDOW_SIZE;
+      if (windowStart + windowLength >= valuesArray.length) {
+        windowLength = valuesArray.length - windowStart;
+
+        // Stop after this loop
+        finished = true;
+      }
+
+      double stdev = stdevCalculator.evaluate(valuesArray, windowStart,
+        windowLength);
+      double median = medianCalculator.evaluate(valuesArray, windowStart,
+        windowLength);
+
+      for (int i = windowStart; i < windowStart + windowLength; i++) {
+        double diffFromMean = Math.abs(valuesArray[i] - median);
+
+        if (diffFromMean <= (stdev * stdevLimit)) {
+          flags[i] = flagScheme.getGoodFlag();
         }
       }
+
+      windowStart++;
     }
 
-    if (valueCount > 0) {
-      // Finalise the stdev calculation
-      stdev = Math.sqrt(stdev / valueCount);
-
-      // Check all values to see if they're outside the limit
-      for (SensorValue sensorValue : values) {
-        if (!sensorValue.isNaN()) {
-          double diffFromMean = Math.abs(sensorValue.getDoubleValue() - mean);
-
-          if (diffFromMean > (stdev * stdevLimit)) {
-            addFlag(sensorValue, flagScheme.getBadFlag(), stdevLimit, stdev);
-          }
-        }
+    for (int i = 0; i < flags.length; i++) {
+      if (flags[i].equals(flagScheme.getBadFlag())) {
+        addFlag(values.get(i), flagScheme.getBadFlag(), stdevLimit, null);
       }
     }
   }
