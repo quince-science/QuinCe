@@ -135,6 +135,16 @@ public class ArgoManualQCData extends ManualQCData {
   private List<Long> profileRowIDs;
 
   /**
+   * The profile number for which table data is currently loaded.
+   */
+  private int tableDataProfile = -1;
+
+  /**
+   * The cached table data.
+   */
+  private List<PlotPageTableRecord> tableRecords;
+
+  /**
    * Construct the data object.
    *
    * <p>
@@ -251,73 +261,67 @@ public class ArgoManualQCData extends ManualQCData {
     return profileTableData;
   }
 
-  /**
-   * Generate the main table data for a specified {@link ArgoProfile}.
-   *
-   * <p>
-   * This is used in place of the normal implementation of
-   * {@link ManualQCData#generateTableData(int, int). The method always loads
-   * the complete set of data for the currently selected profile, rather than
-   * loading a portion of the complete dataset's data.
-   * </p>
-   *
-   * <p>
-   * The format of this method's output is the same as for that method.
-   * </p>
-   */
-  public String generateTableData() {
+  @Override
+  public List<PlotPageTableRecord> generateTableDataRecords(int start,
+    int length) {
 
-    ArgoProfile profile = profiles.get(selectedProfile);
+    // If the selected profile has changed, rebuild the table data
+    if (selectedProfile != tableDataProfile) {
 
-    // Get the Coordinates matching the profile
-    List<Coordinate> cycleCoordinates = getCoordinates().stream()
-      .filter(c -> profile.matches((ArgoCoordinate) c)).toList();
+      ArgoProfile profile = profiles.get(selectedProfile);
 
-    profileRecordCount = cycleCoordinates.size();
+      // Get the Coordinates matching the profile
+      List<Coordinate> cycleCoordinates = getCoordinates().stream()
+        .filter(c -> profile.matches((ArgoCoordinate) c)).toList();
 
-    List<PlotPageTableRecord> records = new ArrayList<PlotPageTableRecord>(
-      cycleCoordinates.size());
+      profileRecordCount = cycleCoordinates.size();
 
-    try {
-      for (Coordinate baseCoordinate : cycleCoordinates) {
-        ArgoCoordinate coordinate = (ArgoCoordinate) baseCoordinate;
+      tableRecords = new ArrayList<PlotPageTableRecord>(
+        cycleCoordinates.size());
 
-        PlotPageTableRecord record = new ArgoPlotPageTableRecord(coordinate,
-          sensorValues.getFlagScheme());
-        record.addCoordinate(coordinate);
+      try {
+        for (Coordinate baseCoordinate : cycleCoordinates) {
+          ArgoCoordinate coordinate = (ArgoCoordinate) baseCoordinate;
 
-        Map<Long, SensorValue> recordSensorValues = sensorValues
-          .get(coordinate);
+          PlotPageTableRecord record = new ArgoPlotPageTableRecord(coordinate,
+            sensorValues.getFlagScheme());
+          record.addCoordinate(coordinate);
 
-        Long measurementId = null;
-        Measurement measurement = measurements.get(coordinate);
-        if (null != measurement) {
-          measurementId = measurement.getId();
+          Map<Long, SensorValue> recordSensorValues = sensorValues
+            .get(coordinate);
+
+          Long measurementId = null;
+          Measurement measurement = measurements.get(coordinate);
+          if (null != measurement) {
+            measurementId = measurement.getId();
+          }
+
+          Map<Variable, ReadOnlyDataReductionRecord> dataReductionData = null;
+
+          if (null != measurementId) {
+            // Retrieve the data reduction data
+            dataReductionData = dataReduction.get(measurementId);
+          }
+
+          for (long columnId : sensorColumnIds) {
+            record.addColumn(recordSensorValues.get(columnId));
+          }
+
+          addDiagnosticColumns(record, recordSensorValues);
+          addMeasurementColumns(record, measurement);
+          addDataReductionColumns(record, dataReductionData);
+
+          tableRecords.add(record);
         }
 
-        Map<Variable, ReadOnlyDataReductionRecord> dataReductionData = null;
-
-        if (null != measurementId) {
-          // Retrieve the data reduction data
-          dataReductionData = dataReduction.get(measurementId);
-        }
-
-        for (long columnId : sensorColumnIds) {
-          record.addColumn(recordSensorValues.get(columnId));
-        }
-
-        addDiagnosticColumns(record, recordSensorValues);
-        addMeasurementColumns(record, measurement);
-        addDataReductionColumns(record, dataReductionData);
-
-        records.add(record);
+      } catch (Exception e) {
+        error("Error building table data", e);
       }
-
-    } catch (Exception e) {
-      error("Error building table data", e);
     }
 
-    return tableDataGson.toJson(records);
+    int endIndex = start + length;
+    return tableRecords.subList(start,
+      endIndex > tableRecords.size() ? tableRecords.size() : endIndex);
   }
 
   @Override

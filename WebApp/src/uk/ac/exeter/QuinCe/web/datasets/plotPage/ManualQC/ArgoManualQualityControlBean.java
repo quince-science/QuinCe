@@ -135,11 +135,6 @@ public class ArgoManualQualityControlBean extends PlotPageBean {
     selectedProfile = index;
   }
 
-  @Override
-  public void generateTableData() {
-    tableJsonData = data.generateTableData();
-  }
-
   public void selectProfile() {
     data.setSelectedProfile(selectedProfile);
     generateTableData();
