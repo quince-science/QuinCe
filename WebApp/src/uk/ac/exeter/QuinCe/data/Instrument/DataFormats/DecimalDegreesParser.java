@@ -2,15 +2,13 @@ package uk.ac.exeter.QuinCe.data.Instrument.DataFormats;
 
 public class DecimalDegreesParser extends PositionParser {
 
-  private boolean negativeAllowed = false;
-
-  protected DecimalDegreesParser(boolean negativeAllowed) {
-    super();
-    this.negativeAllowed = negativeAllowed;
+  public DecimalDegreesParser(PositionSpecification specification) {
+    super(specification);
   }
 
   @Override
-  public double getNumericValue(String value) throws PositionParseException {
+  public double parsePosition(String value, String hemisphere)
+    throws PositionParseException {
 
     double result;
 
@@ -20,8 +18,13 @@ public class DecimalDegreesParser extends PositionParser {
       throw new PositionParseException(value);
     }
 
-    if (!negativeAllowed && result < 0) {
-      throw new PositionParseException(result);
+    if (null != hemisphere) {
+      if (result < 0) {
+        throw new PositionParseException(
+          "Negative position with specified hemisphere", result);
+      }
+
+      result = HemisphereMultiplier.apply(result, hemisphere);
     }
 
     return result;

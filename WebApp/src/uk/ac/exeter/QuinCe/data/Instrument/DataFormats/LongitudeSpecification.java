@@ -37,17 +37,25 @@ public class LongitudeSpecification extends PositionSpecification {
   /**
    * Indicates a format of hemisphere, degrees and decimal minutes in one column
    */
-  public static final int FORMAT_HDM = 3;
+  public static final int FORMAT_H_D_M = 3;
 
-  public static final String NAME_HDM = "H DD MM.mmm";
+  public static final String NAME_H_D_M = "H DD MM.mmm";
 
-  public static final int FORMAT_H_DDDMMmmm = 4;
+  public static final int FORMAT_H__DDDMMmmm = 4;
 
-  public static final String NAME_H_DDDMMmmm = "H | DDDMM.mmm";
+  public static final String NAME_H__DDDMMmmm = "H | DDDMM.mmm";
 
   public static final int FORMAT_DDDMMmmm = 5;
 
   public static final String NAME_DDDMMmmm = "(-)DDDMM.mmm";
+
+  public static final int FORMAT_H_DDDMMmmm = 6;
+
+  public static final String NAME_H_DDDMMmmm = "H DDDMM.mmm";
+
+  public static final int FORMAT_DDDMMmmm_H = 7;
+
+  public static final String NAME_DDDMMmmm_H = "DDDMM.mmm H";
 
   private static LinkedHashMap<Integer, String> formats = null;
 
@@ -57,9 +65,11 @@ public class LongitudeSpecification extends PositionSpecification {
     formats.put(FORMAT_MINUS180_180, NAME_MINUS180_180);
     formats.put(FORMAT_0_360, NAME_0_360);
     formats.put(FORMAT_0_180, NAME_0_180);
-    formats.put(FORMAT_HDM, NAME_HDM);
-    formats.put(FORMAT_H_DDDMMmmm, NAME_H_DDDMMmmm);
+    formats.put(FORMAT_H_D_M, NAME_H_D_M);
+    formats.put(FORMAT_H__DDDMMmmm, NAME_H__DDDMMmmm);
     formats.put(FORMAT_DDDMMmmm, NAME_DDDMMmmm);
+    formats.put(FORMAT_H_DDDMMmmm, NAME_H_DDDMMmmm);
+    formats.put(FORMAT_DDDMMmmm_H, NAME_DDDMMmmm_H);
 
     HEMISPHERE_VALUES = Arrays.asList("E", "e", "W", "w");
   }
@@ -91,12 +101,12 @@ public class LongitudeSpecification extends PositionSpecification {
 
   @Override
   public boolean formatValid(int format) {
-    return (format >= 0 && format <= 5);
+    return (format >= 0 && format <= 7);
   }
 
   @Override
   public boolean hemisphereRequired() {
-    return (format == FORMAT_0_180 || format == FORMAT_H_DDDMMmmm);
+    return (format == FORMAT_0_180 || format == FORMAT_H__DDDMMmmm);
   }
 
   @Override
@@ -115,27 +125,35 @@ public class LongitudeSpecification extends PositionSpecification {
     if (null == parser) {
       switch (format) {
       case FORMAT_MINUS180_180: {
-        parser = new DecimalDegreesParser(true);
+        parser = new DecimalDegreesParser(this);
         break;
       }
       case FORMAT_0_360: {
-        parser = new Zero360Parser();
+        parser = new Zero360Parser(this);
         break;
       }
       case FORMAT_0_180: {
-        parser = new DecimalDegreesParser(true);
+        parser = new DecimalDegreesParser(this);
         break;
       }
-      case FORMAT_HDM: {
-        parser = new HDMOneFieldParser(this);
+      case FORMAT_H_D_M: {
+        parser = new H_D_MParser(this);
+        break;
+      }
+      case FORMAT_H__DDDMMmmm: {
+        parser = new DDDMMmmmParser(this, DDDMMmmmParser.HEMISPHERE_SEPARATE);
         break;
       }
       case FORMAT_H_DDDMMmmm: {
-        parser = new DDDMMmmmParser(true);
+        parser = new DDDMMmmmParser(this, DDDMMmmmParser.HEMISPHERE_FRONT);
+        break;
+      }
+      case FORMAT_DDDMMmmm_H: {
+        parser = new DDDMMmmmParser(this, DDDMMmmmParser.HEMISPHERE_END);
         break;
       }
       case FORMAT_DDDMMmmm: {
-        parser = new DDDMMmmmParser(false);
+        parser = new DDDMMmmmParser(this, DDDMMmmmParser.HEMISPHERE_IMPLICIT);
         break;
       }
       default: {
@@ -145,6 +163,7 @@ public class LongitudeSpecification extends PositionSpecification {
     }
 
     return parser;
+
   }
 
   @Override

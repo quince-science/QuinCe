@@ -1,8 +1,8 @@
 package uk.ac.exeter.QuinCe.data.Instrument.DataFormats;
 
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.TreeMap;
 
 /**
  * Specifies the latitude format for a data file
@@ -29,28 +29,38 @@ public class LatitudeSpecification extends PositionSpecification {
   /**
    * Indicates a format of hemisphere, degrees and decimal minutes
    */
-  public static final int FORMAT_HDM = 2;
+  public static final int FORMAT_H_D_M = 2;
 
-  public static final String NAME_HDM = "H DD MM.mmm";
+  public static final String NAME_H_D_M = "H DD MM.mmm";
 
-  private static TreeMap<Integer, String> formats = null;
+  private static LinkedHashMap<Integer, String> formats = null;
 
-  public static final int FORMAT_H_DDDMMmmm = 3;
+  public static final int FORMAT_H__DDDMMmmm = 3;
 
-  public static final String NAME_H_DDDMMmmm = "H | DDDMM.mmm";
+  public static final String NAME_H__DDDMMmmm = "H | DDDMM.mmm";
 
   public static final int FORMAT_DDDMMmmm = 4;
 
   public static final String NAME_DDDMMmmm = "(-)DDDMM.mmm";
 
+  public static final int FORMAT_H_DDDMMmmm = 5;
+
+  public static final String NAME_H_DDDMMmmm = "H DDDMM.mmm";
+
+  public static final int FORMAT_DDDMMmmm_H = 6;
+
+  public static final String NAME_DDDMMmmm_H = "DDDMM.mmm H";
+
   static {
-    formats = new TreeMap<Integer, String>();
+    formats = new LinkedHashMap<Integer, String>();
 
     formats.put(FORMAT_MINUS90_90, NAME_MINUS90_90);
     formats.put(FORMAT_0_90, NAME_0_90);
-    formats.put(FORMAT_HDM, NAME_HDM);
-    formats.put(FORMAT_H_DDDMMmmm, NAME_H_DDDMMmmm);
+    formats.put(FORMAT_H_D_M, NAME_H_D_M);
+    formats.put(FORMAT_H__DDDMMmmm, NAME_H__DDDMMmmm);
     formats.put(FORMAT_DDDMMmmm, NAME_DDDMMmmm);
+    formats.put(FORMAT_H_DDDMMmmm, NAME_H_DDDMMmmm);
+    formats.put(FORMAT_DDDMMmmm_H, NAME_DDDMMmmm_H);
 
     HEMISPHERE_VALUES = Arrays.asList("N", "n", "S", "s");
   }
@@ -81,12 +91,12 @@ public class LatitudeSpecification extends PositionSpecification {
 
   @Override
   public boolean formatValid(int format) {
-    return (format >= 0 && format <= 4);
+    return (format >= 0 && format <= 6);
   }
 
   @Override
   public boolean hemisphereRequired() {
-    return (format == FORMAT_0_90 || format == FORMAT_H_DDDMMmmm);
+    return (format == FORMAT_0_90 || format == FORMAT_H__DDDMMmmm);
   }
 
   @Override
@@ -94,23 +104,31 @@ public class LatitudeSpecification extends PositionSpecification {
     if (null == parser) {
       switch (format) {
       case FORMAT_MINUS90_90: {
-        parser = new DecimalDegreesParser(true);
+        parser = new DecimalDegreesParser(this);
         break;
       }
       case FORMAT_0_90: {
-        parser = new DecimalDegreesParser(false);
+        parser = new DecimalDegreesParser(this);
         break;
       }
-      case FORMAT_HDM: {
-        parser = new HDMOneFieldParser(this);
+      case FORMAT_H_D_M: {
+        parser = new H_D_MParser(this);
+        break;
+      }
+      case FORMAT_H__DDDMMmmm: {
+        parser = new DDDMMmmmParser(this, DDDMMmmmParser.HEMISPHERE_SEPARATE);
         break;
       }
       case FORMAT_H_DDDMMmmm: {
-        parser = new DDDMMmmmParser(true);
+        parser = new DDDMMmmmParser(this, DDDMMmmmParser.HEMISPHERE_FRONT);
+        break;
+      }
+      case FORMAT_DDDMMmmm_H: {
+        parser = new DDDMMmmmParser(this, DDDMMmmmParser.HEMISPHERE_END);
         break;
       }
       case FORMAT_DDDMMmmm: {
-        parser = new DDDMMmmmParser(false);
+        parser = new DDDMMmmmParser(this, DDDMMmmmParser.HEMISPHERE_IMPLICIT);
         break;
       }
       default: {
@@ -119,6 +137,7 @@ public class LatitudeSpecification extends PositionSpecification {
       }
     }
     return parser;
+
   }
 
   @Override
@@ -131,7 +150,7 @@ public class LatitudeSpecification extends PositionSpecification {
     return 90D;
   }
 
-  public static TreeMap<Integer, String> getFormats() {
+  public static LinkedHashMap<Integer, String> getFormats() {
     return formats;
   }
 
