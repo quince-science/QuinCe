@@ -17,9 +17,7 @@
       },
       {
         "name": "MissingStandards",
-        "flagged_sensors": [
-          "xCO₂ (with standards)"
-        ],
+        "flagged_sensors": [],
         "options": {
         }
       }      
@@ -30,9 +28,7 @@
     "routines": [
       {
         "name": "MissingStandards",
-        "flagged_sensors": [
-          "xCO₂ (with standards)"
-        ],
+        "flagged_sensors": [],
         "options": {
         }
       }      
