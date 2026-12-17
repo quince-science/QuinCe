@@ -2733,7 +2733,7 @@ public class NewInstrumentBean extends FileUploadBean {
 
   public List<PositionFormatEntry> getLatitudeFormats() {
     if (null == latFormats) {
-      TreeMap<Integer, String> latFormatsMap = LatitudeSpecification
+      LinkedHashMap<Integer, String> latFormatsMap = LatitudeSpecification
         .getFormats();
 
       latFormats = new ArrayList<PositionFormatEntry>(latFormatsMap.size());
