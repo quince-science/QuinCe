@@ -38,13 +38,7 @@ public class DeltaTRangeRoutine extends DataReductionQCRoutine {
       if (null != value) {
         RoutineFlag flag = null;
 
-        if (value < -0.1) {
-          flag = new RoutineFlag(instrument.getFlagScheme(), this,
-            instrument.getFlagScheme().getBadFlag(), "-0.1",
-            String.valueOf(value));
-        } else {
-          flag = getRangeFlag(value);
-        }
+        flag = getRangeFlag(Math.abs(value));
 
         if (null != flag && !flagScheme.isGood(flag, true)) {
           flagSensors(instrument, measurement, record, allSensorValues, flag,
